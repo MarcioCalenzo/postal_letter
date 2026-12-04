@@ -815,33 +815,33 @@
     }
 
     .js .photo {
-      transition: opacity 0.9s ease, filter 0.9s ease,
-        transform 0.9s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.6s ease;
+      transition: opacity 1.15s ease, filter 1.15s ease,
+        transform 1.15s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.6s ease;
     }
 
     .js .photo.hero {
       opacity: 0;
-      filter: blur(3px);
-      transform: translateY(16px);
+      filter: blur(2px);
+      transform: translateX(52px);
     }
 
     .js .photo.hero.in-view {
       opacity: 1;
       filter: blur(0);
-      transform: none;
+      transform: translateX(0);
     }
 
     .js .photo.polaroid {
       opacity: 0;
-      filter: blur(3px);
-      transform: translateY(20px) rotate(var(--enter-rot, 0deg));
+      filter: blur(2px);
+      transform: translateX(58px) translateY(8px) rotate(var(--enter-rot, 0deg));
       box-shadow: 0 6px 14px rgba(18, 87, 136, 0.10);
     }
 
     .js .photo.polaroid.in-view {
       opacity: 1;
       filter: blur(0);
-      transform: translateY(0) rotate(var(--rest-rot, 0deg));
+      transform: translateX(0) translateY(0) rotate(var(--rest-rot, 0deg));
       box-shadow: var(--shadow-soft);
     }
 
@@ -1544,41 +1544,10 @@
         scroll-behavior: auto;
       }
 
-      * {
+      .petal,
+      .shine.shimmer::after,
+      .env-hint {
         animation: none !important;
-        transition: none !important;
-      }
-
-      .js .ink {
-        opacity: 1 !important;
-        filter: none !important;
-        transform: none !important;
-      }
-
-      .js .photo {
-        opacity: 1 !important;
-        filter: none !important;
-        translate: none !important;
-      }
-
-      .js .photo.polaroid {
-        transform: rotate(var(--rest-rot, 0deg)) !important;
-      }
-
-      .js .photo.hero {
-        transform: none !important;
-      }
-
-      .roll-track {
-        transition: none !important;
-        transform: none !important;
-      }
-
-      .js .sign-path,
-      .js .sign-path tspan {
-        fill: var(--wine) !important;
-        stroke-dasharray: none !important;
-        stroke-dashoffset: 0 !important;
       }
     }
   </style>
@@ -1872,9 +1841,10 @@
       document.documentElement.classList.add("js");
 
       var envelope = document.getElementById("envelope");
-      var reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      var reducedMotion = false;
 
       var revealEls = Array.prototype.slice.call(document.querySelectorAll(".ink, .photo"));
+      var revealTextEls = Array.prototype.slice.call(document.querySelectorAll(".ink"));
       var opened = false;
 
       // Rotação de entrada aleatória para as polaroids (±4–8°, longe de 0)
@@ -1986,9 +1956,52 @@
         revealEls.forEach(function (el) { el.classList.add("in-view"); });
       }
 
+      function initPhotoScrollReveal() {
+        var revealPhoto = function (el, delay) {
+          if (el.classList.contains("in-view")) return;
+          setTimeout(function () {
+            el.classList.add("in-view");
+          }, delay || 0);
+        };
+
+        if ("IntersectionObserver" in window) {
+          var photoObserver = new IntersectionObserver(function (entries) {
+            var batchIndex = 0;
+            entries.forEach(function (entry) {
+              if (!entry.isIntersecting) return;
+              revealPhoto(entry.target, batchIndex * 140);
+              batchIndex++;
+              photoObserver.unobserve(entry.target);
+            });
+          }, {
+            threshold: 0.08,
+            rootMargin: "0px 0px -20px 0px"
+          });
+
+          photos.forEach(function (el) {
+            photoObserver.observe(el);
+          });
+        } else {
+          var checkPhotosFallback = function () {
+            var vh = window.innerHeight || document.documentElement.clientHeight;
+            var batchIndex = 0;
+            photos.forEach(function (el) {
+              if (el.classList.contains("in-view")) return;
+              var rect = el.getBoundingClientRect();
+              if (rect.top < vh * 0.92 && rect.bottom > 0) {
+                revealPhoto(el, batchIndex * 140);
+                batchIndex++;
+              }
+            });
+          };
+          window.addEventListener("scroll", checkPhotosFallback, { passive: true });
+          checkPhotosFallback();
+        }
+      }
+
       function revealInSequence() {
         var t = 0;
-        revealEls.forEach(function (el) {
+        revealTextEls.forEach(function (el) {
           t += el.hasAttribute("data-ink-delay")
             ? parseInt(el.getAttribute("data-ink-delay"), 10)
             : 140;
@@ -1996,6 +2009,7 @@
             setTimeout(function () { target.classList.add("in-view"); }, delay);
           })(el, t);
         });
+        initPhotoScrollReveal();
         // assinatura desenha depois que a tinta do fechamento aparece
         setTimeout(drawSignature, t + 350);
       }
@@ -2232,7 +2246,9 @@
         }
 
         var oneDay = 1000 * 60 * 60 * 24;
-        var totalDays = Math.floor((current.getTime() - start.getTime()) / oneDay);
+        var utcStart = Date.UTC(start.getFullYear(), start.getMonth(), start.getDate());
+        var utcCurrent = Date.UTC(current.getFullYear(), current.getMonth(), current.getDate());
+        var totalDays = Math.round((utcCurrent - utcStart) / oneDay) + 1;
 
         return {
           years: years,
@@ -2291,10 +2307,22 @@
 
       updateCounterDisplay(false);
 
-      // Verificação em tempo real a cada segundo (atualiza na virada de 23:59 para as 00:00)
+      // Verificação em tempo real a cada segundo (atualiza na virada de 23:59 para as 00:00) e ao reabrir/focar a aba
       setInterval(function () {
         updateCounterDisplay(true);
       }, 1000);
+
+      window.addEventListener("pageshow", function () {
+        updateCounterDisplay(false);
+      });
+      window.addEventListener("focus", function () {
+        updateCounterDisplay(true);
+      });
+      document.addEventListener("visibilitychange", function () {
+        if (document.visibilityState === "visible") {
+          updateCounterDisplay(true);
+        }
+      });
 
       // ==============================================================
       // M: Música de fundo (ANAVITÓRIA - Lisboa) com Menu e Controles
