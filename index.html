@@ -304,8 +304,14 @@
       content: "";
       position: absolute;
       inset: 0;
+      z-index: 0;
       pointer-events: none;
       background: radial-gradient(120% 60% at 50% 0%, rgba(255, 255, 255, 0.7) 0%, transparent 60%);
+    }
+
+    .letter > * {
+      position: relative;
+      z-index: 1;
     }
 
     .letter-head {
@@ -2026,18 +2032,12 @@
         });
       }
 
-      // -------- Pacote 6: shimmer de convite no selo (uma passagem) --------
+      // -------- Pacote 6: shimmer no convite do selo (uma passagem) --------
       if (!reducedMotion) {
         setTimeout(function () {
           var hint = document.querySelector(".env-hint");
           if (hint) hint.classList.add("shimmer");
         }, 700);
-      }
-
-      if (reducedMotion) {
-        if (envelope) envelope.style.display = "none";
-        revealAll();
-        markOpened();
       }
 
       // ================== B + I + L ==================
@@ -2454,8 +2454,8 @@
       function startMusic() {
         if (isMusicPlaying) return;
 
-        // 1º: Tenta tocar arquivo local (caso exista assets/lisboa.mp3)
-        if (bgAudio && bgAudio.currentSrc && !bgAudio.error) {
+        // 1º: Tenta tocar arquivo local (assets/lisboa.mp3)
+        if (bgAudio && !bgAudio.error) {
           bgAudio.volume = 0;
           var p = bgAudio.play();
           if (p !== undefined) {
